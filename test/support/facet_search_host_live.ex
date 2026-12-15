@@ -59,7 +59,8 @@ if Code.ensure_loaded?(Ash) do
           [
             {:status, value_colors: %{active: "#16a34a"}, count: @count_facets},
             :genre,
-            :verified?
+            :verified?,
+            {:play_count, type: :number_range}
           ]
         }
         on_change={:artist_query_changed}

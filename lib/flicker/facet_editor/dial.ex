@@ -194,7 +194,12 @@ defmodule Flicker.FacetEditor.Dial do
       </div>
       <div class={@theme.dial_value_label}>{@footer}</div>
       <%!-- Blank means open, which is how "over 100" stays expressible. --%>
-      <form phx-change="facet_editor_input" phx-target={@target}>
+      <form
+        id={"#{@id}-dial-form"}
+        phx-change="facet_editor_input"
+        phx-submit="facet_editor_submit"
+        phx-target={@target}
+      >
         <input
           type="text"
           inputmode="decimal"
@@ -213,6 +218,11 @@ defmodule Flicker.FacetEditor.Dial do
           aria-label={@labels.to}
           disabled={@disabled}
         />
+        <div class={@theme.facet_editor_footer}>
+          <button type="submit" disabled={@disabled or !complete?(@value, @facet)}>
+            {@labels.done}
+          </button>
+        </div>
       </form>
     </div>
     """

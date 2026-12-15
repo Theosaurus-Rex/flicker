@@ -227,6 +227,16 @@ defmodule Flicker.Components.Search do
     end
   end
 
+  def handle_event("facet_editor_submit", params, socket) do
+    with %{facet: facet, editor: editor} <- socket.assigns.facet_editor,
+         token when is_binary(token) <- endpoints_token(facet, params),
+         {:ok, value} <- editor.parse(token, facet) do
+      commit_editor_value(socket, facet, editor, value)
+    else
+      _ -> {:noreply, socket}
+    end
+  end
+
   def handle_event("remove_facet", %{"index" => index}, socket) do
     committed = List.delete_at(socket.assigns.committed, String.to_integer(index))
 
@@ -831,12 +841,12 @@ defmodule Flicker.Components.Search do
     %Query{
       text: buffer_query.text,
       facets: committed ++ buffer_query.facets,
-      input: build_input(committed, socket.assigns.text)
+      input: build_input(committed, socket.assigns.text, facets)
     }
   end
 
-  defp build_input(committed, buffer) do
-    [Enum.map_join(committed, " ", &canonical_token/1), buffer]
+  defp build_input(committed, buffer, facets) do
+    [Enum.map_join(committed, " ", &canonical_token(&1, facets)), buffer]
     |> Enum.reject(&(&1 == ""))
     |> Enum.join(" ")
   end
@@ -870,7 +880,12 @@ defmodule Flicker.Components.Search do
     end
   end
 
-  defp canonical_token({key, op, value}), do: "#{key}#{op_token(op)}#{value_token(value)}"
+  defp canonical_token({key, op, %Flicker.Facet.Range{} = range}, facets) do
+    facet = Enum.find(facets, &(&1.key == key))
+    "#{key}#{op_token(op)}#{Flicker.FacetEditor.for_facet(facet).serialise(range, facet)}"
+  end
+
+  defp canonical_token({key, op, value}, _facets), do: "#{key}#{op_token(op)}#{value_token(value)}"
 
   defp op_token(:neq), do: "!="
   defp op_token(:gt), do: ">"
