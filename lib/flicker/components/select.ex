@@ -418,7 +418,13 @@ defmodule Flicker.Components.Select do
   def handle_event("escape", _params, socket) do
     cond do
       socket.assigns.open ->
-        {:noreply, assign(socket, open: false)}
+        socket = assign(socket, open: false)
+
+        if rich_single_display?(socket.assigns) do
+          {:noreply, focus_change_selection(socket)}
+        else
+          {:noreply, socket}
+        end
 
       socket.assigns.query != "" ->
         socket =
@@ -616,11 +622,14 @@ defmodule Flicker.Components.Select do
     assigns = socket.assigns
 
     if rich_single_display?(assigns) do
-      push_event(socket, "focusElementById", %{id: change_selection_id_for(assigns.id)})
+      focus_change_selection(socket)
     else
       focus_input(socket, text)
     end
   end
+
+  defp focus_change_selection(socket),
+    do: push_event(socket, "focusElementById", %{id: change_selection_id_for(socket.assigns.id)})
 
   defp rich_single_display?(assigns), do: assigns.selected != nil and !assigns.open and single_display(assigns) != []
 
