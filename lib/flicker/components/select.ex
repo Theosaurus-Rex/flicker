@@ -605,10 +605,27 @@ defmodule Flicker.Components.Select do
       |> assign(selected: result, query: text, open: false)
       |> notify_selection(result)
       |> maybe_navigate(result)
-      |> focus_input(text)
+      |> focus_after_selection(text)
 
     {:noreply, socket}
   end
+
+  # The rich display button replaces the input once a value is chosen, so
+  # focus has to go to the button or it falls to <body>.
+  defp focus_after_selection(socket, text) do
+    assigns = socket.assigns
+
+    if rich_single_display?(assigns) do
+      push_event(socket, "focusElementById", %{id: change_selection_id_for(assigns.id)})
+    else
+      focus_input(socket, text)
+    end
+  end
+
+  defp rich_single_display?(assigns), do: assigns.selected != nil and !assigns.open and single_display(assigns) != []
+
+  defp single_display(%{selected_slot: [_ | _] = selected_slot}), do: selected_slot
+  defp single_display(%{option: option}), do: option
 
   # A related-record facet inserts the record's id; its pill should show the
   # name the user picked, not the id.
@@ -1194,6 +1211,7 @@ defmodule Flicker.Components.Select do
 
   defp input_id_for(id), do: "#{id}-input"
   defp listbox_id_for(id), do: "#{id}-listbox"
+  defp change_selection_id_for(id), do: "#{id}-change-selection"
   defp option_id(assigns, index), do: "#{assigns.id}-option-#{index}"
 
   defp message(assigns, key, bindings \\ %{}), do: Messages.get(assigns[:messages], key, bindings)
@@ -1632,17 +1650,18 @@ defmodule Flicker.Components.Select do
         layout than a dropdown row — otherwise the `:option` slot does. Clicking
         it re-opens the search; the clear button removes it. Falls back to the
         plain search input when neither slot is given. --%>
-        <% single_display = if @selected_slot != [], do: @selected_slot, else: @option %>
-        <%= if @selected && !@open && single_display != [] do %>
+        <%= if rich_single_display?(assigns) do %>
           <button
+            id={change_selection_id_for(@id)}
             type="button"
             class={[@theme.search_input, "flex cursor-pointer items-center pr-9 text-left"]}
             disabled={!@connected?}
             phx-click="focus"
             phx-target={@myself}
-            aria-label={message(assigns, :change_selection)}
+            aria-haspopup="listbox"
+            aria-label={message(assigns, :change_selection, %{label: display_text(@selected)})}
           >
-            {render_slot(single_display, @selected)}
+            {render_slot(single_display(assigns), @selected)}
           </button>
         <% else %>
           {combobox_input(assign(assigns, :input_class, @theme.search_input))}
