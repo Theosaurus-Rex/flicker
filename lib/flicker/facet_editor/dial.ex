@@ -179,6 +179,7 @@ defmodule Flicker.FacetEditor.Dial do
         </div>
         <span
           :for={{side, percent, value} <- [{:from, @from_percent, @value_from}, {:to, @to_percent, @value_to}]}
+          id={"#{@id}-dial-thumb-#{side}"}
           role="slider"
           tabindex="0"
           class={@theme.dial_thumb}
@@ -189,6 +190,7 @@ defmodule Flicker.FacetEditor.Dial do
           aria-valuenow={value}
           aria-valuetext={value && Format.value_label(@facet, value)}
           data-flicker-dial-thumb={to_string(side)}
+          data-step={@bounds[:step]}
         >
         </span>
       </div>

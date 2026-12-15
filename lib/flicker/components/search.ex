@@ -1487,6 +1487,9 @@ defmodule Flicker.Components.Search do
             return this.el.querySelector('[role="dialog"]')
           },
           handleEditorKeydown(e, editor) {
+            const thumb = document.activeElement.closest("[data-flicker-dial-thumb]")
+            if (thumb && this.handleThumbKeydown(e, thumb, editor)) return
+
             const days = [...editor.querySelectorAll('[role="gridcell"]:not([disabled])')]
             const focused = document.activeElement
             const index = days.indexOf(focused)
@@ -1530,6 +1533,37 @@ defmodule Flicker.Components.Search do
                 last.focus()
               }
             }
+          },
+          // WAI-ARIA slider keys for a dial thumb. Pushes the same
+          // `facet_editor_input` event the text inputs do, so the draft path
+          // is shared. Returns true when the key was handled.
+          handleThumbKeydown(e, thumb, editor) {
+            if (e.ctrlKey || e.metaKey || e.altKey) return false
+            const side = thumb.dataset.flickerDialThumb
+            const other = editor.querySelector(`[data-flicker-dial-thumb="${side === "from" ? "to" : "from"}"]`)
+            const min = Number(thumb.getAttribute("aria-valuemin"))
+            const max = Number(thumb.getAttribute("aria-valuemax"))
+            const step = Number(thumb.dataset.step) || 1
+            const now = thumb.getAttribute("aria-valuenow")
+            const delta = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key]
+
+            let value
+            if (e.key === "Home") value = min
+            else if (e.key === "End") value = max
+            else if (delta !== undefined) value = (now === null ? (side === "from" ? min : max) : Number(now)) + delta * step
+            else return false
+
+            e.preventDefault()
+            const otherNow = other && other.getAttribute("aria-valuenow")
+            value = Math.min(Math.max(value, min), max)
+            if (otherNow !== null) value = side === "from" ? Math.min(value, Number(otherNow)) : Math.max(value, Number(otherNow))
+            const decimals = Math.max(...[step, min].map((n) => (String(n).split(".")[1] || "").length))
+            value = Number(value.toFixed(decimals))
+            if (String(value) === now) return true
+
+            const payload = side === "from" ? { from: String(value), to: otherNow || "" } : { from: otherNow || "", to: String(value) }
+            this.pushEventTo(this.el, "facet_editor_input", payload)
+            return true
           },
           handleKeydown(e) {
             // The editor takes over entirely while it is open.

@@ -407,5 +407,79 @@ if Code.ensure_loaded?(Ash) and Code.ensure_loaded?(Wallaby) do
 
       assert_has(session, css("#constellation-windowed-select-listbox [role='option']", minimum: 26))
     end
+
+    # Wallaby has no atoms for these; they are the WebDriver key codepoints.
+    @page_up "\uE00E"
+    @page_down "\uE00F"
+    @end_key "\uE010"
+    @home_key "\uE011"
+
+    defp open_monthly_listeners_dial(session) do
+      session =
+        session
+        |> visit("/faceted-search")
+        |> fill_in(css("#artist-search-input"), with: "monthly")
+        |> click(css("[role='option']", text: "monthly_listeners"))
+
+      assert_has(session, css("[role='dialog'] [data-flicker-dial-thumb]", count: 2, visible: :any))
+      session
+    end
+
+    defp focus_thumb(session, side) do
+      js_value(session, "document.querySelector(\"[data-flicker-dial-thumb='#{side}']\").focus(); return null")
+      session
+    end
+
+    defp thumb(side, value), do: css("[data-flicker-dial-thumb='#{side}'][aria-valuenow='#{value}']", visible: :any)
+
+    defp assert_thumb_focused(session, side) do
+      assert_has(session, css("[data-flicker-dial-thumb='#{side}']:focus", visible: :any))
+      assert active_element_identity(session) =~ "dial-thumb-#{side}"
+    end
+
+    # Spec 019: the dial's slider thumbs follow the WAI-ARIA slider pattern.
+    feature "spec-019: arrow, Home and End keys move the dial thumbs and keep focus", %{session: session} do
+      session = open_monthly_listeners_dial(session)
+
+      session = session |> focus_thumb("from") |> send_keys([:right_arrow])
+      assert_has(session, thumb("from", 1000))
+      assert js_value(session, "return document.querySelector(\"input[name='from']\").value") == "1000"
+      assert_thumb_focused(session, "from")
+
+      session = send_keys(session, [@page_up])
+      assert_has(session, thumb("from", 11_000))
+
+      session = send_keys(session, [@end_key])
+      assert_has(session, thumb("from", 1_000_000))
+      assert_thumb_focused(session, "from")
+
+      session = send_keys(session, [@home_key])
+      assert_has(session, thumb("from", 0))
+      assert_thumb_focused(session, "from")
+
+      session = session |> focus_thumb("to") |> send_keys([:left_arrow])
+      assert_has(session, thumb("to", 999_000))
+      assert js_value(session, "return document.querySelector(\"input[name='to']\").value") == "999000"
+      assert_thumb_focused(session, "to")
+    end
+
+    feature "spec-019: the dial thumbs cannot cross", %{session: session} do
+      session = open_monthly_listeners_dial(session)
+
+      session = session |> focus_thumb("to") |> send_keys([@home_key])
+      assert_has(session, thumb("to", 0))
+
+      session = session |> focus_thumb("from") |> send_keys([:right_arrow])
+      assert_has(session, thumb("from", 0))
+      assert_thumb_focused(session, "from")
+
+      session = session |> focus_thumb("to") |> send_keys([@end_key])
+      assert_has(session, thumb("to", 1_000_000))
+      session = session |> focus_thumb("from") |> send_keys([@end_key])
+      assert_has(session, thumb("from", 1_000_000))
+
+      session = session |> focus_thumb("to") |> send_keys([@page_down])
+      assert_has(session, thumb("to", 1_000_000))
+    end
   end
 end
