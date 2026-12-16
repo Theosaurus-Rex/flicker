@@ -169,7 +169,7 @@ defmodule Flicker.FacetEditor.Dial do
     <div class={@theme.facet_editor_body}>
       <%!-- Bounded facets get the slider; unbounded ones get the inputs alone,
       since a slider without endpoints would be inventing them. --%>
-      <div :if={@bounds} class={@theme.dial}>
+      <div :if={@bounds} class={@theme.dial} style="touch-action:none">
         <div class={@theme.dial_track} aria-hidden="true">
           <div
             class={@theme.dial_fill}
@@ -183,7 +183,7 @@ defmodule Flicker.FacetEditor.Dial do
           role="slider"
           tabindex="0"
           class={@theme.dial_thumb}
-          style={"left:#{percent || 0}%"}
+          style={"left:#{percent || 0}%;touch-action:none"}
           aria-label={@labels[side]}
           aria-valuemin={@bounds[:min]}
           aria-valuemax={@bounds[:max]}

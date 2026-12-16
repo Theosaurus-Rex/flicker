@@ -481,5 +481,60 @@ if Code.ensure_loaded?(Ash) and Code.ensure_loaded?(Wallaby) do
       session = session |> focus_thumb("to") |> send_keys([@page_down])
       assert_has(session, thumb("to", 1_000_000))
     end
+
+    # Synthetic PointerEvents: Wallaby has no drag API. `target` is a thumb
+    # side or :track; `at` is :center or a fraction of the dial's width.
+    defp pointer(session, type, target, at) do
+      at = if at == :center, do: "null", else: at
+
+      js_value(session, """
+      const dial = document.querySelector("[data-flicker-dial-thumb]").parentElement
+      const el = "#{target}" === "track" ? dial : document.querySelector("[data-flicker-dial-thumb='#{target}']")
+      const rect = el.getBoundingClientRect()
+      const dialRect = dial.getBoundingClientRect()
+      const at = #{at}
+      const clientX = at === null ? rect.left + rect.width / 2 : dialRect.left + at * dialRect.width
+      const clientY = rect.top + rect.height / 2
+      el.dispatchEvent(new PointerEvent("#{type}", {pointerId: 1, button: 0, isPrimary: true, bubbles: true, cancelable: true, clientX, clientY}))
+      return null
+      """)
+
+      session
+    end
+
+    defp drag_thumb(session, side, fraction) do
+      session
+      |> pointer("pointerdown", side, :center)
+      |> pointer("pointermove", side, fraction)
+      |> pointer("pointerup", side, fraction)
+    end
+
+    feature "spec-019: dragging a dial thumb sets a stepped value and focuses it", %{session: session} do
+      session = open_monthly_listeners_dial(session)
+      session = drag_thumb(session, "from", 0.25)
+
+      assert_has(session, thumb("from", 250_000))
+      assert js_value(session, "return document.querySelector(\"input[name='from']\").value") == "250000"
+      assert_thumb_focused(session, "from")
+    end
+
+    feature "spec-019: dragging a dial thumb past the other stops at it", %{session: session} do
+      session = open_monthly_listeners_dial(session)
+
+      session = session |> focus_thumb("to") |> send_keys([@home_key])
+      assert_has(session, thumb("to", 0))
+
+      session = drag_thumb(session, "from", 0.5)
+      assert_has(session, thumb("from", 0))
+      assert_thumb_focused(session, "from")
+    end
+
+    feature "spec-019: pressing the dial track moves the nearer thumb", %{session: session} do
+      session = open_monthly_listeners_dial(session)
+
+      session = session |> pointer("pointerdown", :track, 0.8) |> pointer("pointerup", :track, 0.8)
+      assert_has(session, thumb("to", 800_000))
+      assert_thumb_focused(session, "to")
+    end
   end
 end
